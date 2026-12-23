@@ -134,7 +134,7 @@ class MainActivity : Activity() {
             }
             output.text = result.message
             eyes.setMode(if (result.ok) EyesView.Mode.HAPPY else EyesView.Mode.DOUBT)
-            handler.postDelayed(calmDown, 2000)
+            handler.postDelayed(calmDown, if (result.ok) 4500L else 2000L)
         }, 600)
     }
 

@@ -8,9 +8,13 @@ import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -197,9 +201,23 @@ class EyesView @JvmOverloads constructor(
             val k = 0.7f + 0.3f * sin(now / 220.0).toFloat()
             for (i in buf.indices) buf[i] *= k
         }
+        // Mareado: remolino en espiral que gira dentro de la forma del ojo
         if (mode == Mode.DIZZY) {
-            val k = 0.6f + 0.4f * sin(now / 70.0).toFloat()
-            for (i in buf.indices) buf[i] *= k
+            val t = now / 220.0
+            for (y in 0 until G) for (x in 0 until G) {
+                val i = y * G + x
+                if (idle[i] < 0.5f) {
+                    buf[i] = 0f
+                    continue
+                }
+                val dx = x - CX
+                val dy = y - CY
+                val r = sqrt(dx * dx + dy * dy)
+                val a = atan2(dy, dx)
+                val phase = r * 0.8 - a / (2 * PI) * 2 - t
+                val frac = phase - floor(phase)
+                buf[i] = if (frac < 0.5) 1f else 0f
+            }
         }
 
         // Parpadeo
