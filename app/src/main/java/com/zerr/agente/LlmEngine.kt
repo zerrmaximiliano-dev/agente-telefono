@@ -42,7 +42,7 @@ class LlmEngine(private val context: Context) {
         val prompt = "Sos un asistente de voz en español. Si el pedido requiere una acción, " +
             "usá la herramienta correspondiente. Respondé en una o dos frases cortas.\n\n" +
             "Pedido: $text"
-        return conversation.sendMessage(prompt).text
+        return conversation.sendMessage(prompt).toString()
     }
 
     fun close() {

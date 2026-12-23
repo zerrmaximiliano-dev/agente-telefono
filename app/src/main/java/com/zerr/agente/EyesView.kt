@@ -203,7 +203,7 @@ class EyesView @JvmOverloads constructor(
         }
         // Mareado: remolino en espiral que gira dentro de la forma del ojo
         if (mode == Mode.DIZZY) {
-            val t = now / 220.0
+            val t = now / 300.0
             for (y in 0 until G) for (x in 0 until G) {
                 val i = y * G + x
                 if (idle[i] < 0.5f) {
@@ -214,7 +214,7 @@ class EyesView @JvmOverloads constructor(
                 val dy = y - CY
                 val r = sqrt(dx * dx + dy * dy)
                 val a = atan2(dy, dx)
-                val phase = r * 0.8 - a / (2 * PI) * 2 - t
+                val phase = r * 1.0 - a / (2 * PI) * 2 - t
                 val frac = phase - floor(phase)
                 buf[i] = if (frac < 0.5) 1f else 0f
             }
