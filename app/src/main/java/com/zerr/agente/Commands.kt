@@ -83,5 +83,7 @@ object Commands {
             Result(true, okMessage)
         } catch (e: ActivityNotFoundException) {
             Result(false, "No encontré una app de reloj en el teléfono para hacer eso.")
+        } catch (e: SecurityException) {
+            Result(false, "El teléfono no me dejó crear eso. Revisá los permisos de la app de reloj.")
         }
 }
