@@ -6,8 +6,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.os.SystemClock
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.view.View
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -21,7 +23,7 @@ class EyesView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
-    enum class Mode { IDLE, LISTENING, THINKING, SPEAKING, HAPPY, DOUBT }
+    enum class Mode { IDLE, LISTENING, THINKING, SPEAKING, HAPPY, DOUBT, DIZZY }
 
     private companion object {
         const val G = 14                 // píxeles por ojo
@@ -59,6 +61,11 @@ class EyesView @JvmOverloads constructor(
     private var nextBlink = 0L
     private var blinkStart = -100_000L
 
+    // Toques: 4 toques en 3 segundos lo marean
+    private var tapCount = 0
+    private var lastTap = 0L
+    private var dizzyUntil = 0L
+
     private var gx = 0f
     private var gy = 0f
     private var tgx = 0
@@ -94,12 +101,30 @@ class EyesView @JvmOverloads constructor(
         mode = m
         loopIdx = 0
         nextLoop = SystemClock.uptimeMillis()
-        setTarget(maskFor(m), 380)
+        setTarget(maskFor(m), if (m == Mode.DIZZY) 150 else 380)
         when (m) {
             Mode.DOUBT -> { tgx = -2; tgy = 1 }
             Mode.LISTENING, Mode.HAPPY -> { tgx = 0; tgy = 0 }
             else -> Unit
         }
+    }
+
+    /** Cada toque en la pantalla hace pestañear; 4 toques seguidos marean. */
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.action == MotionEvent.ACTION_UP) {
+            val now = SystemClock.uptimeMillis()
+            tapCount = if (now - lastTap > 3000) 1 else tapCount + 1
+            lastTap = now
+            blinkStart = now
+            nextBlink = now + 3000 + Random.nextLong(3000)
+            if (tapCount >= 4) {
+                tapCount = 0
+                dizzyUntil = now + 5000
+                setMode(Mode.DIZZY)
+            }
+            performClick()
+        }
+        return true
     }
 
     private fun maskFor(m: Mode): FloatArray = when (m) {
@@ -109,6 +134,7 @@ class EyesView @JvmOverloads constructor(
         Mode.SPEAKING -> talkB
         Mode.HAPPY -> happy
         Mode.DOUBT -> doubt
+        Mode.DIZZY -> doubt
     }
 
     private fun loopFor(m: Mode): List<FloatArray>? = when (m) {
@@ -135,6 +161,12 @@ class EyesView @JvmOverloads constructor(
             Mode.THINKING -> {
                 tgx = (sin(now / 500.0) * 2).roundToInt()
                 tgy = -1
+            }
+            Mode.DIZZY -> {
+                // Mirada que se tambalea rápido
+                tgx = (sin(now / 90.0) * 2).roundToInt()
+                tgy = (cos(now / 130.0)).roundToInt()
+                if (now > dizzyUntil) setMode(Mode.IDLE)
             }
             else -> Unit
         }
@@ -163,6 +195,10 @@ class EyesView @JvmOverloads constructor(
         // Pensando: brillo que titila
         if (mode == Mode.THINKING) {
             val k = 0.7f + 0.3f * sin(now / 220.0).toFloat()
+            for (i in buf.indices) buf[i] *= k
+        }
+        if (mode == Mode.DIZZY) {
+            val k = 0.6f + 0.4f * sin(now / 70.0).toFloat()
             for (i in buf.indices) buf[i] *= k
         }
 
