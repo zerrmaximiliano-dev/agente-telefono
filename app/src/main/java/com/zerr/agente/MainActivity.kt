@@ -22,17 +22,20 @@ class MainActivity : Activity() {
     private companion object {
         const val CRASH_FILE = "last_crash.txt"
         const val VOICE_REQUEST = 1001
+        const val MODEL_REQUEST = 1002
     }
 
     private lateinit var eyes: EyesView
     private lateinit var output: TextView
     private lateinit var input: EditText
+    private lateinit var llm: LlmEngine
     private val handler = Handler(Looper.getMainLooper())
     private val calmDown = Runnable { eyes.setMode(EyesView.Mode.IDLE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashLogger()
+        llm = LlmEngine(this)
 
         eyes = EyesView(this)
         output = TextView(this).apply {
@@ -48,11 +51,13 @@ class MainActivity : Activity() {
         }
         val send = Button(this).apply { text = "Enviar" }
         val voice = Button(this).apply { text = "Hablar" }
+        val model = Button(this).apply { text = "Modelo" }
 
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(send, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(voice, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(model, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         }
 
         val root = LinearLayout(this).apply {
@@ -68,6 +73,12 @@ class MainActivity : Activity() {
 
         showPreviousCrash()
 
+        if (llm.isInstalled()) {
+            loadModel()
+        } else {
+            output.text = "Falta el modelo. Tocá Modelo y elegí el archivo .litertlm de Descargas."
+        }
+
         send.setOnClickListener {
             val text = input.text.toString().trim()
             if (text.isEmpty()) return@setOnClickListener
@@ -75,6 +86,7 @@ class MainActivity : Activity() {
             process(text)
         }
         voice.setOnClickListener { startVoice() }
+        model.setOnClickListener { pickModel() }
     }
 
     /** Guarda el error si la app se cae, para mostrarlo en el próximo inicio. */
@@ -98,6 +110,46 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun pickModel() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+        try {
+            startActivityForResult(intent, MODEL_REQUEST)
+        } catch (e: ActivityNotFoundException) {
+            output.text = "No encontré un selector de archivos en el teléfono."
+        }
+    }
+
+    /** Copia el archivo elegido a la memoria privada de la app y lo carga. */
+    private fun copyAndLoadModel(uriString: android.net.Uri) {
+        output.text = "Copiando el modelo... puede tardar un poco."
+        Thread {
+            try {
+                contentResolver.openInputStream(uriString)?.use { source ->
+                    llm.modelFile.outputStream().use { target -> source.copyTo(target) }
+                } ?: error("No pude abrir el archivo elegido.")
+                runOnUiThread { loadModel() }
+            } catch (e: Exception) {
+                runOnUiThread { output.text = "No pude copiar el modelo: ${e.javaClass.simpleName}" }
+            }
+        }.start()
+    }
+
+    private fun loadModel() {
+        output.text = "Cargando el modelo... (unos segundos)"
+        Thread {
+            try {
+                llm.load()
+                runOnUiThread { output.text = "Modelo listo. Probá un pedido." }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    output.text = "No pude cargar el modelo: ${e.javaClass.simpleName}: ${e.message}"
+                }
+            }
+        }.start()
+    }
+
     private fun startVoice() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -112,12 +164,16 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == VOICE_REQUEST && resultCode == RESULT_OK) {
-            val text = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!text.isNullOrBlank()) {
-                input.setText(text)
-                process(text)
+        if (resultCode != RESULT_OK) return
+        when (requestCode) {
+            VOICE_REQUEST -> {
+                val text = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                if (!text.isNullOrBlank()) {
+                    input.setText(text)
+                    process(text)
+                }
             }
+            MODEL_REQUEST -> data?.data?.let { copyAndLoadModel(it) }
         }
     }
 
@@ -126,20 +182,39 @@ class MainActivity : Activity() {
         eyes.setMode(EyesView.Mode.THINKING)
         output.text = "Pensando..."
 
-        handler.postDelayed({
-            val result = try {
-                Commands.run(this, text)
-            } catch (e: Exception) {
-                Commands.Result(false, "Error interno: ${e.javaClass.simpleName}")
-            }
-            output.text = result.message
-            eyes.setMode(if (result.ok) EyesView.Mode.HAPPY else EyesView.Mode.DOUBT)
-            handler.postDelayed(calmDown, if (result.ok) 4500L else 2000L)
-        }, 600)
+        if (llm.isReady()) {
+            // El modelo interpreta el pedido y ejecuta la herramienta que elija.
+            Thread {
+                val (ok, message) = try {
+                    true to llm.ask(text)
+                } catch (e: Exception) {
+                    false to "No pude procesar el pedido: ${e.javaClass.simpleName}"
+                }
+                runOnUiThread { showResult(ok, message) }
+            }.start()
+        } else {
+            // Respaldo: reglas fijas mientras el modelo no está cargado.
+            handler.postDelayed({
+                val result = try {
+                    Commands.run(this, text)
+                } catch (e: Exception) {
+                    Commands.Result(false, "Error interno: ${e.javaClass.simpleName}")
+                }
+                showResult(result.ok, result.message)
+            }, 600)
+        }
+    }
+
+    private fun showResult(ok: Boolean, message: String) {
+        output.text = message
+        eyes.setMode(if (ok) EyesView.Mode.HAPPY else EyesView.Mode.DOUBT)
+        handler.removeCallbacks(calmDown)
+        handler.postDelayed(calmDown, if (ok) 4500L else 2000L)
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        llm.close()
         super.onDestroy()
     }
 }

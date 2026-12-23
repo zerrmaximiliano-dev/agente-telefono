@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.zerr.agente"
-        minSdk = 26
+        minSdk = 31
         targetSdk = 34
         versionCode = 1
         versionName = "0.1"
@@ -23,4 +23,8 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    implementation("com.google.ai.edge.litertlm:litertlm-android:latest.release")
 }

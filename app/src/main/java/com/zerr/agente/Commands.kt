@@ -61,6 +61,27 @@ object Commands {
         )
     }
 
+    // Funciones públicas para que el modelo las use como herramientas.
+    fun setTimer(context: Context, seconds: Int, label: String): String =
+        launch(context, timerIntent(seconds, label), "Timer de $seconds segundos listo.").message
+
+    fun setAlarm(context: Context, hour: Int, minute: Int): String {
+        if (hour !in 0..23 || minute !in 0..59) return "Esa hora no es válida."
+        val intent = Intent(AlarmClock.ACTION_SET_ALARM)
+            .putExtra(AlarmClock.EXTRA_HOUR, hour)
+            .putExtra(AlarmClock.EXTRA_MINUTES, minute)
+            .putExtra(AlarmClock.EXTRA_MESSAGE, LABEL)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        return launch(context, intent, "Alarma puesta para las %02d:%02d.".format(hour, minute)).message
+    }
+
+    fun setReminder(context: Context, minutes: Int, task: String): String =
+        launch(
+            context,
+            timerIntent(minutes * 60, "Recordatorio: $task"),
+            "Listo, te recuerdo en $minutes minutos: $task."
+        ).message
+
     private fun toSeconds(amount: String, unit: String): Int {
         val n = amount.toInt()
         val factor = when {
