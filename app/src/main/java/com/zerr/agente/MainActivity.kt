@@ -20,6 +20,11 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import java.io.File
 
+/** Motor compartido con el servicio que atiende al reloj. */
+object Brain {
+    var llm: LlmEngine? = null
+}
+
 class MainActivity : Activity() {
 
     private companion object {
@@ -34,11 +39,6 @@ class MainActivity : Activity() {
     private lateinit var output: TextView
     private lateinit var input: EditText
     private lateinit var llm: LlmEngine
-
-    companion object {
-        /** Motor compartido con el servicio que atiende al reloj. */
-        var brain: LlmEngine? = null
-    }
     private val handler = Handler(Looper.getMainLooper())
     private val calmDown = Runnable { eyes.setMode(EyesView.Mode.IDLE) }
 
@@ -48,7 +48,7 @@ class MainActivity : Activity() {
         // Con el teclado abierto, la ventana se achica en vez de desplazarse: los ojos no se cortan.
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         llm = LlmEngine(this)
-        brain = llm
+        Brain.llm = llm
 
         eyes = EyesView(this)
         output = TextView(this).apply {
@@ -260,7 +260,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        brain = null
+        Brain.llm = null
         llm.close()
         super.onDestroy()
     }

@@ -16,7 +16,7 @@ class PhoneListenerService : WearableListenerService() {
         if (event.path != PATH_REQUEST) return
         val pedido = String(event.data, Charsets.UTF_8)
 
-        val llm = MainActivity.brain
+        val llm = Brain.llm
         val respuesta = try {
             if (llm != null && llm.isReady()) llm.ask(pedido)
             else "El modelo todavía no está cargado en el teléfono."
