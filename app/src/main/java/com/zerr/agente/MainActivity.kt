@@ -16,6 +16,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.TextView
 import java.io.File
 
@@ -25,6 +26,8 @@ class MainActivity : Activity() {
         const val CRASH_FILE = "last_crash.txt"
         const val VOICE_REQUEST = 1001
         const val MODEL_REQUEST = 1002
+        const val ITEM_MODEL = 1
+        const val ITEM_API = 2
     }
 
     private lateinit var eyes: EyesView
@@ -55,15 +58,13 @@ class MainActivity : Activity() {
         }
         val send = Button(this).apply { text = "Enviar" }
         val voice = Button(this).apply { text = "Hablar" }
-        val model = Button(this).apply { text = "Modelo" }
-        val keyButton = Button(this).apply { text = "Clave" }
+        val menuButton = Button(this).apply { text = "≡" }
 
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(send, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(voice, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(model, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(keyButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(menuButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         }
 
         val root = LinearLayout(this).apply {
@@ -92,8 +93,7 @@ class MainActivity : Activity() {
             process(text)
         }
         voice.setOnClickListener { startVoice() }
-        model.setOnClickListener { pickModel() }
-        keyButton.setOnClickListener { showKeyDialog() }
+        menuButton.setOnClickListener { showMenu(menuButton) }
     }
 
     /** Guarda el error si la app se cae, para mostrarlo en el próximo inicio. */
@@ -155,6 +155,22 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    /** Menú de configuración. Para agregar opciones, sumar un ítem y su caso en el when. */
+    private fun showMenu(anchor: android.view.View) {
+        PopupMenu(this, anchor).apply {
+            menu.add(0, ITEM_MODEL, 0, "Modelo")
+            menu.add(0, ITEM_API, 1, "API de búsqueda")
+            setOnMenuItemClickListener { item ->
+                when (item.itemId) {
+                    ITEM_MODEL -> pickModel()
+                    ITEM_API -> showKeyDialog()
+                }
+                true
+            }
+            show()
+        }
     }
 
     /** Guarda la clave de búsqueda web (Tavily) en la memoria privada de la app. */
