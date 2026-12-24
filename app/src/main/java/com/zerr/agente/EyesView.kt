@@ -54,6 +54,7 @@ class EyesView @JvmOverloads constructor(
     private val from = FloatArray(G * G)
     private val to = FloatArray(G * G)
     private val buf = FloatArray(G * G)
+    private val bufRight = FloatArray(G * G)   // ojo derecho, espejado al izquierdo
     private var tStart = 0L
     private var tDur = 1L
     private var tweening = false
@@ -201,22 +202,14 @@ class EyesView @JvmOverloads constructor(
             val k = 0.7f + 0.3f * sin(now / 220.0).toFloat()
             for (i in buf.indices) buf[i] *= k
         }
-        // Mareado: remolino en espiral que gira dentro de la forma del ojo
+        // Mareado: dos espirales de Arquímedes (1,5 vueltas) espejadas entre los ojos
         if (mode == Mode.DIZZY) {
-            val t = now / 300.0
+            val t = now / 400.0
             for (y in 0 until G) for (x in 0 until G) {
                 val i = y * G + x
-                if (idle[i] < 0.5f) {
-                    buf[i] = 0f
-                    continue
-                }
-                val dx = x - CX
-                val dy = y - CY
-                val r = sqrt(dx * dx + dy * dy)
-                val a = atan2(dy, dx)
-                val phase = r * 1.0 - a / (2 * PI) * 2 - t
-                val frac = phase - floor(phase)
-                buf[i] = if (frac < 0.5) 1f else 0f
+                val inside = idle[i] >= 0.5f
+                buf[i] = if (inside) spiralOn(x - CX, y - CY, t) else 0f
+                bufRight[i] = if (inside) spiralOn(CX - x, y - CY, t) else 0f
             }
         }
 
@@ -231,7 +224,10 @@ class EyesView @JvmOverloads constructor(
             val k = ease(raw)
             val lim = 0.5f + (1 - k) * ((G - 1) / 2f)
             for (y in 0 until G) {
-                if (abs(y - CY) > lim) for (x in 0 until G) buf[y * G + x] = 0f
+                if (abs(y - CY) > lim) for (x in 0 until G) {
+                    buf[y * G + x] = 0f
+                    bufRight[y * G + x] = 0f
+                }
             }
         }
     }
@@ -274,6 +270,20 @@ class EyesView @JvmOverloads constructor(
         return m
     }
 
+    /**
+     * Espiral de Arquímedes de 1,5 vueltas: el ángulo del brazo crece con el radio
+     * (3π en el borde). Devuelve 1 si el píxel cae sobre el brazo que gira con t.
+     */
+    private fun spiralOn(dx: Float, dy: Float, t: Double): Float {
+        val r = sqrt(dx * dx + dy * dy) / 6.5f
+        if (r > 1f) return 0f
+        val theta = atan2(dy, dx).toDouble()
+        val armAngle = 3 * PI * r + t
+        var d = theta - armAngle
+        d -= 2 * PI * floor((d + PI) / (2 * PI))   // llevar a [-π, π)
+        return if (abs(d) < 0.6) 1f else 0f
+    }
+
     private fun chevron(): FloatArray {
         val m = FloatArray(G * G)
         for (y in 0 until G) for (x in 0 until G) {
@@ -301,7 +311,8 @@ class EyesView @JvmOverloads constructor(
                 val mx = x - sx
                 val my = y - sy
                 if (mx < 0 || my < 0 || mx >= G || my >= G) continue
-                val v = buf[my * G + mx]
+                val src = if (eyeX != 0 && mode == Mode.DIZZY) bufRight else buf
+                val v = src[my * G + mx]
                 if (v < 0.02f) continue
                 paint.color = Color.argb((v * 255).toInt(), 255, 255, 255)
                 canvas.drawRect(
