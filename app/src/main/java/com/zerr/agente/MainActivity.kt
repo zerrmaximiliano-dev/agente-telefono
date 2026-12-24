@@ -144,7 +144,7 @@ class MainActivity : Activity() {
         Thread {
             try {
                 llm.load()
-                runOnUiThread { output.text = "Modelo listo. Probá un pedido." }
+                runOnUiThread { showResult(true, "¡Hola, Max! ¿En qué puedo ayudarte?") }
             } catch (e: Exception) {
                 runOnUiThread {
                     output.text = "No pude cargar el modelo: ${e.javaClass.simpleName}: ${e.message}"

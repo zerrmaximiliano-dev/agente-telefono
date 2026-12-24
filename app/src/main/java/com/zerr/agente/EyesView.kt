@@ -139,7 +139,7 @@ class EyesView @JvmOverloads constructor(
         Mode.SPEAKING -> talkB
         Mode.HAPPY -> happy
         Mode.DOUBT -> doubt
-        Mode.DIZZY -> doubt
+        Mode.DIZZY -> idle
     }
 
     private fun loopFor(m: Mode): List<FloatArray>? = when (m) {
@@ -168,9 +168,9 @@ class EyesView @JvmOverloads constructor(
                 tgy = -1
             }
             Mode.DIZZY -> {
-                // Mirada que se tambalea rápido
-                tgx = (sin(now / 90.0) * 2).roundToInt()
-                tgy = (cos(now / 130.0)).roundToInt()
+                // Mirada fija: solo giran las espirales
+                tgx = 0
+                tgy = 0
                 if (now > dizzyUntil) setMode(Mode.IDLE)
             }
             else -> Unit
@@ -202,14 +202,17 @@ class EyesView @JvmOverloads constructor(
             val k = 0.7f + 0.3f * sin(now / 220.0).toFloat()
             for (i in buf.indices) buf[i] *= k
         }
-        // Mareado: dos espirales de Arquímedes (1,5 vueltas) espejadas entre los ojos
+        // Mareado: dos espirales de Arquímedes (2,25 vueltas) espejadas entre los ojos.
+        // Cada una hace un vaivén de 135° a cada lado, a ritmos distintos.
         if (mode == Mode.DIZZY) {
-            val t = now / 400.0
+            val secs = now / 1000.0
+            val rotL = (0.75 * PI * sin(secs * 2.2)).toFloat()
+            val rotR = (0.75 * PI * sin(secs * 1.5 + 2.0)).toFloat()
             for (y in 0 until G) for (x in 0 until G) {
                 val i = y * G + x
                 val inside = idle[i] >= 0.5f
-                buf[i] = if (inside) spiralOn(x - CX, y - CY, t) else 0f
-                bufRight[i] = if (inside) spiralOn(CX - x, y - CY, t) else 0f
+                buf[i] = if (inside) spiralOn(x - CX, y - CY, rotL) else 0f
+                bufRight[i] = if (inside) spiralOn(CX - x, y - CY, rotR) else 0f
             }
         }
 
@@ -219,7 +222,7 @@ class EyesView @JvmOverloads constructor(
             nextBlink = now + 3000 + Random.nextLong(3000)
         }
         val bq = (now - blinkStart).toFloat() / BLINK_MS
-        if (bq in 0f..1f) {
+        if (mode != Mode.DIZZY && bq in 0f..1f) {
             val raw = if (bq < 0.5f) bq * 2 else (1 - bq) * 2
             val k = ease(raw)
             val lim = 0.5f + (1 - k) * ((G - 1) / 2f)
@@ -271,17 +274,17 @@ class EyesView @JvmOverloads constructor(
     }
 
     /**
-     * Espiral de Arquímedes de 1,5 vueltas: el ángulo del brazo crece con el radio
-     * (3π en el borde). Devuelve 1 si el píxel cae sobre el brazo que gira con t.
+     * Espiral de Arquímedes de 2,25 vueltas: el ángulo del brazo crece con el radio
+     * (4,5π en el borde). rot es el giro actual del brazo. Devuelve 1 si el píxel cae sobre el brazo.
      */
-    private fun spiralOn(dx: Float, dy: Float, t: Double): Float {
+    private fun spiralOn(dx: Float, dy: Float, rot: Float): Float {
         val r = sqrt(dx * dx + dy * dy) / 6.5f
         if (r > 1f) return 0f
         val theta = atan2(dy, dx).toDouble()
-        val armAngle = 3 * PI * r + t
+        val armAngle = 4.5 * PI * r + rot
         var d = theta - armAngle
         d -= 2 * PI * floor((d + PI) / (2 * PI))   // llevar a [-π, π)
-        return if (abs(d) < 0.6) 1f else 0f
+        return if (abs(d) < 0.9) 1f else 0f
     }
 
     private fun chevron(): FloatArray {
