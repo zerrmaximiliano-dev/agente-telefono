@@ -26,4 +26,13 @@ class AgentTools(private val context: Context) : ToolSet {
         @ToolParam(description = "Minutos hasta el recordatorio") minutes: Int,
         @ToolParam(description = "Texto del recordatorio") task: String
     ): String = Commands.setReminder(context, minutes, task)
+
+    @Tool(description = "Busca información actual en internet para responder preguntas sobre hechos, noticias o precios.")
+    fun webSearch(
+        @ToolParam(description = "Consulta de búsqueda, en pocas palabras") query: String
+    ): String = try {
+        WebSearch.search(context, query)
+    } catch (e: Exception) {
+        "No pude buscar en internet: ${e.javaClass.simpleName}"
+    }
 }

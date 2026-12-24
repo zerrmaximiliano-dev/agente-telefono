@@ -1,6 +1,7 @@
 package com.zerr.agente
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
@@ -55,12 +56,14 @@ class MainActivity : Activity() {
         val send = Button(this).apply { text = "Enviar" }
         val voice = Button(this).apply { text = "Hablar" }
         val model = Button(this).apply { text = "Modelo" }
+        val keyButton = Button(this).apply { text = "Clave" }
 
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(send, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(voice, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             addView(model, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(keyButton, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         }
 
         val root = LinearLayout(this).apply {
@@ -90,6 +93,7 @@ class MainActivity : Activity() {
         }
         voice.setOnClickListener { startVoice() }
         model.setOnClickListener { pickModel() }
+        keyButton.setOnClickListener { showKeyDialog() }
     }
 
     /** Guarda el error si la app se cae, para mostrarlo en el próximo inicio. */
@@ -151,6 +155,23 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    /** Guarda la clave de búsqueda web (Tavily) en la memoria privada de la app. */
+    private fun showKeyDialog() {
+        val field = EditText(this).apply {
+            hint = "Clave de Tavily"
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Clave de búsqueda web")
+            .setView(field)
+            .setPositiveButton("Guardar") { _, _ ->
+                WebSearch.saveKey(this, field.text.toString())
+                output.text = "Clave guardada."
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun startVoice() {
