@@ -25,4 +25,5 @@ android {
 dependencies {
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("com.google.android.gms:play-services-wearable:18.1.0")
 }

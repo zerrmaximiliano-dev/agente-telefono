@@ -23,10 +23,12 @@ jobs:
           gradle-version: '8.13'
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon
+        run: gradle :app:assembleDebug :wear:assembleDebug --no-daemon
 
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v5
         with:
-          name: agente-telefono-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: agente-debug
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            wear/build/outputs/apk/debug/wear-debug.apk

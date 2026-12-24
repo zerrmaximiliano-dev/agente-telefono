@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "AgenteTelefono"
 include(":app")
+include(":wear")
